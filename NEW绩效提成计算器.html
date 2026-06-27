@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>绩效提成计算器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f5f3;
+    color: #1a1a18;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 3rem;
+  }
+  .container { width: 100%; max-width: 560px; }
+
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 1.5rem; color: #1a1a18; }
+
+  /* 类型切换 */
+  .tab-group { margin-bottom: 1.25rem; }
+  .tab-label { font-size: 12px; color: #888780; margin-bottom: 6px; }
+  .grade-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .grade-tab {
+    height: 40px;
+    border: 1.5px solid #d3d1c7;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    color: #5f5e5a;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .grade-tab:hover { border-color: #378add; color: #185fa5; }
+  .grade-tab.active {
+    background: #185fa5;
+    border-color: #185fa5;
+    color: #fff;
+  }
+
+  /* 输入 */
+  .input-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+  .input-group label { font-size: 14px; color: #5f5e5a; white-space: nowrap; }
+  input[type="number"] {
+    flex: 1;
+    height: 40px;
+    border: 1px solid #d3d1c7;
+    border-radius: 8px;
+    padding: 0 12px;
+    font-size: 15px;
+    color: #1a1a18;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="number"]:focus {
+    border-color: #378add;
+    box-shadow: 0 0 0 3px rgba(55,138,221,0.12);
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+
+  /* 结果卡片 */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e8e6de;
+    padding: 1rem 1.25rem;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card-label { font-size: 12px; color: #888780; margin-bottom: 4px; }
+  .card-value { font-size: 20px; font-weight: 600; color: #1a1a18; }
+  .card-value.blue { color: #185fa5; font-size: 26px; }
+  .card-value.green { color: #0f6e56; }
+  .card-value.muted { color: #888780; font-size: 15px; font-weight: 400; }
+
+  /* 升档提示 */
+  .next-card {
+    background: #eaf3de;
+    border: 1px solid #c0dd97;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 10px;
+    display: none;
+  }
+  .next-card.show { display: block; }
+  .next-header {
+    font-size: 13px;
+    color: #3b6d11;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+  .next-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #27500a;
+    padding: 3px 0;
+  }
+  .next-row span:last-child { font-weight: 600; }
+
+  .hint { font-size: 12px; color: #888780; margin-bottom: 1.5rem; padding-left: 2px; }
+
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>绩效提成计算器</h1>
+
+  <!-- 类型选择 -->
+  <div class="tab-group">
+    <div class="tab-label">选择类型</div>
+    <div class="grade-tabs">
+      <button class="grade-tab active" data-grade="g2">常规初二</button>
+      <button class="grade-tab" data-grade="g3">常规初三</button>
+      <button class="grade-tab" data-grade="cd2">初数初二</button>
+      <button class="grade-tab" data-grade="cd3">初数初三</button>
+    </div>
+  </div>
+
+  <!-- 输入 -->
+  <div class="input-group">
+    <label for="amount">净收款金额（元）</label>
+    <input type="number" id="amount" placeholder="请输入金额" min="0" step="100" />
+  </div>
+
+  <!-- 结果卡片 -->
+  <div class="cards-grid">
+    <div class="card">
+      <div class="card-label">当前档位</div>
+      <div class="card-value" id="r-tier">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">提成点数</div>
+      <div class="card-value" id="r-rate">—</div>
+    </div>
+    <div class="card full">
+      <div class="card-label">应得提成</div>
+      <div class="card-value blue" id="r-commission">—</div>
+    </div>
+  </div>
+
+  <!-- 升档提示 -->
+  <div class="next-card" id="next-card">
+    <div class="next-header">距下一档位</div>
+    <div class="next-row">
+      <span>下一档提成点数</span>
+      <span id="n-rate">—</span>
+    </div>
+    <div class="next-row">
+      <span>还需收款</span>
+      <span id="n-gap">—</span>
+    </div>
+    <div class="next-row">
+      <span>升档后预计提成</span>
+      <span id="n-commission">—</span>
+    </div>
+  </div>
+
+  <p class="hint">提成 = 净收款金额 × 提成点数</p>
+</div>
+
+<script>
+const TIERS = {
+  g2: [
+    { min: 0,      max: 30000,    rate: 0.000 },
+    { min: 30000,  max: 40000,    rate: 0.025 },
+    { min: 40000,  max: 60000,    rate: 0.035 },
+    { min: 60000,  max: 70000,    rate: 0.055 },
+    { min: 70000,  max: 80000,    rate: 0.065 },
+    { min: 80000,  max: 100000,   rate: 0.075 },
+    { min: 100000, max: 120000,   rate: 0.085 },
+    { min: 120000, max: 150000,   rate: 0.095 },
+    { min: 150000, max: 180000,   rate: 0.105 },
+    { min: 180000, max: 200000,   rate: 0.110 },
+    { min: 200000, max: Infinity, rate: 0.120 },
+  ],
+  g3: [
+    { min: 0,      max: 30000,    rate: 0.000 },
+    { min: 30000,  max: 40000,    rate: 0.020 },
+    { min: 40000,  max: 60000,    rate: 0.030 },
+    { min: 60000,  max: 80000,    rate: 0.045 },
+    { min: 80000,  max: 100000,   rate: 0.060 },
+    { min: 100000, max: 120000,   rate: 0.075 },
+    { min: 120000, max: 150000,   rate: 0.085 },
+    { min: 150000, max: 180000,   rate: 0.100 },
+    { min: 180000, max: 210000,   rate: 0.110 },
+    { min: 210000, max: Infinity, rate: 0.120 },
+  ],
+  cd2: [
+    { min: 0,      max: 20000,    rate: 0.000 },
+    { min: 20000,  max: 40000,    rate: 0.035 },
+    { min: 40000,  max: 60000,    rate: 0.045 },
+    { min: 60000,  max: 70000,    rate: 0.065 },
+    { min: 70000,  max: 80000,    rate: 0.075 },
+    { min: 80000,  max: 100000,   rate: 0.085 },
+    { min: 100000, max: 120000,   rate: 0.095 },
+    { min: 120000, max: 150000,   rate: 0.105 },
+    { min: 150000, max: 180000,   rate: 0.110 },
+    { min: 180000, max: Infinity, rate: 0.120 },
+  ],
+  cd3: [
+    { min: 0,      max: 20000,    rate: 0.000 },
+    { min: 20000,  max: 40000,    rate: 0.030 },
+    { min: 40000,  max: 60000,    rate: 0.040 },
+    { min: 60000,  max: 80000,    rate: 0.050 },
+    { min: 80000,  max: 100000,   rate: 0.070 },
+    { min: 100000, max: 120000,   rate: 0.080 },
+    { min: 120000, max: 150000,   rate: 0.100 },
+    { min: 150000, max: 180000,   rate: 0.110 },
+    { min: 180000, max: Infinity, rate: 0.120 },
+  ],
+};
+
+function fmtNum(n) {
+  return n.toLocaleString('zh-CN');
+}
+function fmtMoney(n) {
+  return '¥ ' + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtRate(r) {
+  return (r * 100).toFixed(1) + '%';
+}
+function tierLabel(t) {
+  if (t.max === Infinity) return '[' + fmtNum(t.min) + ', +∞)';
+  return '[' + fmtNum(t.min) + ', ' + fmtNum(t.max) + ')';
+}
+
+let currentGrade = 'g2';
+
+
+function calculate() {
+  const tiers = TIERS[currentGrade];
+  const val = parseFloat(document.getElementById('amount').value);
+
+  if (isNaN(val) || val < 0) {
+    document.getElementById('r-tier').textContent = '—';
+    document.getElementById('r-rate').textContent = '—';
+    document.getElementById('r-commission').textContent = '—';
+    document.getElementById('next-card').classList.remove('show');
+    return;
+  }
+
+  const idx = tiers.findIndex(t => val >= t.min && val < t.max);
+  const tier = tiers[idx];
+  const hasNext = idx < tiers.length - 1;
+  const nextTier = hasNext ? tiers[idx + 1] : null;
+
+  document.getElementById('r-tier').textContent = tierLabel(tier);
+  document.getElementById('r-rate').textContent = fmtRate(tier.rate);
+  document.getElementById('r-commission').textContent = fmtMoney(val * tier.rate);
+
+  if (hasNext) {
+    const gap = nextTier.min - val;
+    const nextCommission = nextTier.min * nextTier.rate;
+    document.getElementById('n-rate').textContent = fmtRate(nextTier.rate);
+    document.getElementById('n-gap').textContent = '¥ ' + fmtNum(gap) + ' 元';
+    document.getElementById('n-commission').textContent = fmtMoney(nextCommission) + '（以最低线计）';
+    document.getElementById('next-card').classList.add('show');
+  } else {
+    document.getElementById('next-card').classList.remove('show');
+  }
+
+}
+
+// 年级切换
+document.querySelectorAll('.grade-tab').forEach(btn => {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.grade-tab').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    currentGrade = this.dataset.grade;
+    calculate();
+  });
+});
+
+document.getElementById('amount').addEventListener('input', calculate);
+</script>
+</body>
+</html>
